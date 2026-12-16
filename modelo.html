@@ -341,6 +341,25 @@ body.m .stk .seg{font-size:11px;padding:0 6px}
 body.m table.grid.t2 td::before{content:none}
 body.m table.grid.t2 td[data-l]::before{content:attr(data-l) ": ";color:var(--muted)}
 body.m ul.money li{flex-direction:column;gap:2px}
+/* ---------- animaciones ---------- */
+@keyframes a-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes a-rise{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes a-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes a-fade{from{opacity:0}to{opacity:1}}
+@keyframes a-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes a-brick{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+@keyframes a-pop{from{opacity:0;transform:rotate(45deg) translateX(-50%) scale(0)}to{opacity:1;transform:rotate(45deg) translateX(-50%) scale(1)}}
+@media (prefers-reduced-motion:no-preference){
+  .slide.on .stk .bar2{animation:a-wipe 1s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 250ms + 150ms)}
+  .slide.on .bar .fill,.slide.on .g-row:not(.ms) .b{transform-origin:left center;animation:a-grow .9s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 110ms + 150ms)}
+  .slide.on .g-row.ms .b{animation:a-pop .45s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--i,0) * 110ms + 400ms)}
+  .slide.on .phase .bk{animation:a-rise .7s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 140ms + 100ms)}
+  .slide.on .lvl i.f{animation:a-brick .4s ease-out both;animation-delay:calc(var(--i,0) * 70ms + 150ms)}
+  .slide.on svg [data-brick]{transform-box:fill-box;animation:a-brick .35s ease-out both;animation-delay:var(--d,0ms)}
+  .slide.on svg.anim rect,.slide.on svg.anim text{animation:a-fade .5s ease-out both;animation-delay:calc(var(--i,0) * 60ms)}
+  .slide.on svg.anim path[marker-end],.slide.on svg.anim .edge{animation:a-fade .55s ease-out both;animation-delay:calc(var(--i,0) * 220ms + 450ms)}
+  .slide.on .path div,.slide.on .rung,.slide.on .actor,.slide.on .stage{animation:a-up .5s ease-out both;animation-delay:calc(var(--i,0) * 90ms + 100ms)}
+}
 </style>
 </head>
 <body>
@@ -699,11 +718,50 @@ S.forEach(s=>{
   st.insertAdjacentHTML('beforeend',h+'</div></div>');
 });
 
+
+/* ---- animaciones: orden de aparición y conteo de cifras ---- */
+(function(){
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const idxSet=(sel)=>document.querySelectorAll('.slide').forEach(s=>s.querySelectorAll(sel).forEach((e,i)=>e.style.setProperty('--i',i)));
+  ['.bar .fill','.stk .bar2','.g-row .b','.phase .bk','.path div','.rung','.actor','.stage'].forEach(idxSet);
+  document.querySelectorAll('.lvl').forEach((l,r)=>l.querySelectorAll('i.f').forEach((b,i)=>b.style.setProperty('--i',r*2+i)));
+  /* muros de block: se levantan fila por fila, de abajo hacia arriba */
+  document.querySelectorAll('#blockwall rect,.mini rect,.mini line').forEach(r=>{
+    const y=+(r.getAttribute('y')||r.getAttribute('y1')),base=r.closest('#blockwall')?560:170;
+    r.setAttribute('data-brick','');r.style.setProperty('--d',Math.round((base-y)*9)+'ms');
+  });
+  /* portada: la losa, las varillas y el segundo nivel llegan después del muro */
+  const house=document.querySelector('svg.house');
+  if(house){[['rect[y="326"]',1000],['g[stroke]',1150],['rect[stroke-dasharray]',1350]].forEach(([q,d])=>house.querySelectorAll(':scope > '+q).forEach(e=>{e.setAttribute('data-brick','');e.style.setProperty('--d',d+'ms');}));}
+  /* diagramas: primero las cajas, luego las conexiones una por una */
+  document.querySelectorAll('.slide svg').forEach(svg=>{
+    if(svg.closest('.flow')||svg.closest('.phone')||svg.closest('.stage')||svg.classList.contains('house')||svg.closest('.actor'))return;
+    if(!svg.querySelector('path[marker-end]'))return;
+    svg.classList.add('anim');
+    svg.querySelectorAll('rect,text').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,8)));
+    svg.querySelectorAll('path[marker-end]').forEach((e,i)=>e.style.setProperty('--i',i));
+  });
+  /* conteo de cifras grandes */
+  const targets=[...document.querySelectorAll('.stat .v,.money-box .big')].filter(e=>!/–/.test(e.textContent));
+  targets.forEach(e=>e.dataset.final=e.textContent);
+  window.countUp=function(slide){
+    if(reduce)return;
+    slide.querySelectorAll('.stat .v,.money-box .big').forEach(e=>{
+      if(!e.dataset.final)return;
+      const t=e.dataset.final,m=t.match(/\d[\d,]*(\.\d+)?/);if(!m)return;
+      const raw=m[0],dec=(m[1]||'').length?m[1].length-1:0,val=parseFloat(raw.replace(/,/g,'')),comma=raw.includes(',');
+      const fmt=v=>{let s=v.toFixed(dec);if(comma)s=Number(s).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec});return t.replace(raw,s);};
+      const t0=performance.now(),D=1100;
+      (function f(now){const p=Math.min(1,(now-t0)/D),k=1-Math.pow(1-p,3);e.textContent=fmt(val*k);if(p<1)requestAnimationFrame(f);else e.textContent=t;})(t0);
+    });
+  };
+})();
+
 /* ---- navegación ---- */
 const slides=$$('.slide'),wall=$('#wall');let idx=0;
 slides.forEach((s,i)=>{const b=document.createElement('button');b.setAttribute('aria-label',(i+1)+'. '+s.dataset.title);b.innerHTML='<span>'+s.dataset.title+'</span>';b.onclick=()=>go(i);wall.appendChild(b);});
 function go(i){idx=Math.max(0,Math.min(slides.length-1,i));slides[idx].scrollTop=0;
-  slides.forEach((s,j)=>s.classList.toggle('on',j===idx));
+  slides.forEach((s,j)=>s.classList.toggle('on',j===idx));if(window.countUp)countUp(slides[idx]);
   [...wall.children].forEach((b,j)=>{b.classList.toggle('cur',j===idx);b.classList.toggle('done',j<idx);b.setAttribute('aria-current',j===idx?'step':'false');});
   $('#count').textContent=(idx+1)+' / '+slides.length;
   try{history.replaceState(null,'','#'+(idx+1));}catch(e){}
