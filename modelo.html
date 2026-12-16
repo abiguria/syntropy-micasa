@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIHAUS — Modelo de negocio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,300..900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --wall:#4A4F54;      /* fondo: concreto gris */
+  --ink:#FFFFFF;       /* texto */
+  --dark:#23272B;
+  --block:#A3A6AA;     /* block de concreto */
+  --line:#6B7075;      /* sisa */
+  --azul:#FF6B5E;      /* acento rojo */
+  --azul-t:#6A4446;
+  --rosa:#FF6B5E;      /* acento rojo */
+  --rosa-t:#6A4446;
+  --muted:#D3D6D9;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+button{font-family:inherit}
+html,body{height:100%;background:var(--wall);overflow:hidden}
+body{font-family:"Avenir Next","Avenir","Nunito Sans",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+#viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{flex:none;width:1280px;height:720px;background:var(--wall);position:relative;transform-origin:center center;overflow:hidden}
+.slide{position:absolute;inset:0;padding:56px 64px 96px;display:none}
+.slide.on{display:block}
+@media (prefers-reduced-motion:no-preference){ .slide.on{animation:in .35s ease-out} @keyframes in{from{opacity:0}to{opacity:1}} }
+
+h1,h2{letter-spacing:-0.015em;line-height:1.05}
+h1{font-size:96px;font-weight:850}
+h2{font-size:42px;font-weight:780;max-width:22ch;margin-bottom:28px}
+.lead{font-size:22px;line-height:1.45;max-width:58ch;color:var(--ink)}
+p{font-size:18px;line-height:1.5;max-width:60ch}
+.small{font-size:14px;line-height:1.45;color:var(--muted)}
+.src{position:absolute;left:64px;bottom:70px;font-size:12.5px;color:var(--muted);max-width:110ch}
+.num{font-variant-numeric:tabular-nums}
+.k{font-weight:700}
+.row{display:flex;gap:40px}
+.col{flex:1}
+
+/* ---------- barra de navegación: un muro de blocks ---------- */
+#nav{position:absolute;left:64px;right:64px;bottom:24px;height:30px;display:flex;align-items:center;gap:14px}
+#wall{flex:1;display:flex;gap:4px;height:22px}
+#wall button{flex:1;border:0;background:var(--line);cursor:pointer;border-radius:2px;position:relative}
+#wall button.done{background:var(--block)}
+#wall button.cur{background:var(--azul)}
+#wall button:focus-visible,.arrow:focus-visible,.step:focus-visible,.chip:focus-visible{outline:3px solid var(--rosa);outline-offset:2px}
+#wall button span{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:var(--dark);font-size:12.5px;padding:5px 8px;border-radius:3px;opacity:0;pointer-events:none}
+#wall button:hover span,#wall button:focus-visible span{opacity:1}
+.arrow{width:30px;height:30px;border:1.5px solid var(--ink);color:var(--ink);background:transparent;border-radius:50%;cursor:pointer;display:grid;place-items:center}
+.arrow svg{width:14px;height:14px}
+#count{font-size:13px;color:var(--muted);min-width:46px;text-align:right}
+
+/* ---------- portada ---------- */
+.cover h1{margin-top:70px}
+.cover .tag{font-size:13px;color:var(--muted);margin-top:8px}
+.cover .lead{margin-top:34px;max-width:30ch;font-size:26px}
+.cover .by{position:absolute;left:64px;bottom:82px;font-size:15px;line-height:1.5}
+.cover .by b{font-weight:800;}
+.cover svg.house{position:absolute;right:40px;top:40px;width:560px;height:600px}
+
+/* ---------- problema ---------- */
+.stages{display:flex;gap:28px;margin-top:44px;align-items:flex-start}
+.stage{flex:1}
+.stage svg{width:100%;height:190px;display:block}
+.stage .cap{font-size:16px;line-height:1.4;margin-top:12px;border-top:2px solid var(--ink);padding-top:10px}
+.stage.stop .cap{border-color:var(--rosa)}
+
+/* ---------- actores ---------- */
+.actors{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:8px}
+.actor{padding:0 26px;border-left:2px solid var(--line)}
+.actor:first-child{padding-left:0;border-left:0}
+.actor h3{font-size:22px;font-weight:780;margin:16px 0 10px}
+.actor p{font-size:16.5px}
+.actor svg{width:44px;height:44px}
+.unifier{margin-top:42px;font-size:24px;line-height:1.4;max-width:62ch;padding-left:20px;border-left:6px solid var(--rosa)}
+
+/* ---------- barras ---------- */
+.bars{margin-top:6px}
+.bar{display:grid;grid-template-columns:190px 1fr 90px;align-items:center;gap:16px;height:46px}
+#growbars .bar{grid-template-columns:170px 1fr 70px 330px;height:52px}
+.bar .lbl{font-size:18px}
+.bar .trk{height:22px;position:relative}
+.bar .fill{height:100%;background:var(--block);border-radius:2px}
+.bar.hi .fill{background:var(--azul)}
+.bar.hi .lbl,.bar.hi .val{font-weight:750}
+.bar .val{font-size:18px}
+.bar .note{font-size:14px;line-height:1.3;color:var(--muted)}
+
+/* ---------- mockup ---------- */
+.mock{display:grid;grid-template-columns:290px 230px 1fr;gap:34px;margin-top:-6px}
+.phone{--ink:#23272B;--muted:#5E6368;--azul:#C8102E;--azul-t:#FBE5E7;--line:#D9DBD7;color:var(--ink);width:290px;height:520px;border:10px solid var(--ink);border-radius:36px;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.ph-top{background:var(--azul);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}
+.ph-top .av{width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.ph-top b{font-size:15px;}
+.ph-top small{display:block;font-size:11px;opacity:.85}
+.ph-body{flex:1;background:#EEF1EE;padding:12px 10px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.msg{max-width:88%;background:#fff;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.35}
+.msg.me{align-self:flex-end;background:var(--azul-t)}
+.audio{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--azul);font-weight:650}
+.audio i{width:22px;height:22px;border-radius:50%;background:var(--azul);display:grid;place-items:center}
+.audio .wave{flex:1;height:14px;background:repeating-linear-gradient(90deg,var(--azul) 0 2px,transparent 2px 5px);opacity:.45;border-radius:2px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tile{background:#fff;border:1.5px solid var(--line);border-radius:8px;padding:6px 4px;text-align:center;font-size:11px;line-height:1.2}
+.tile svg{width:34px;height:28px;display:block;margin:0 auto 3px}
+.tile.sel{border-color:var(--azul);background:var(--azul-t)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:4px 9px;font-size:11.5px}
+.chip.sel{border-color:var(--azul);background:var(--azul-t);font-weight:650}
+.total{font-size:26px;font-weight:800;color:var(--ink)}
+.lines{width:100%;font-size:11.5px;border-collapse:collapse}
+.lines td{padding:2px 0;border-bottom:1px solid #EEF1EE}
+.lines td:last-child{text-align:right}
+.btn{display:block;width:100%;text-align:left;border:1.5px solid var(--azul);color:var(--azul);background:#fff;border-radius:8px;padding:7px 9px;font-size:12.5px;font-weight:650}
+.btn.fill{background:var(--azul);color:#fff}
+
+.steps{display:flex;flex-direction:column;gap:8px}
+.step{text-align:left;border:0;background:transparent;color:var(--ink);cursor:pointer;padding:10px 12px 10px 14px;border-left:4px solid var(--line);font:inherit}
+.step b{display:block;font-size:13px;color:var(--muted);font-weight:600}
+.step span{font-size:17px;font-weight:700;line-height:1.25}
+.step.on{border-left-color:var(--azul);background:var(--azul-t)}
+.step.on b{color:var(--ink)}
+.illu{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.4}
+
+.flow svg{width:100%;height:auto;display:block}
+.flow .nd rect{fill:var(--wall);stroke:var(--line);stroke-width:2;transition:all .25s}
+.flow .nd text{font-size:15px;font-weight:700;fill:var(--muted);transition:fill .25s}
+.flow .nd .sub{font-size:12px;font-weight:500}
+.flow .nd.on rect{stroke:var(--azul);fill:var(--azul-t)}
+.flow .nd.on text{fill:var(--ink)}
+.flow .nd.core rect{fill:var(--ink);stroke:var(--ink)}
+.flow .nd.core text{fill:var(--dark)}
+.flow .eg path{fill:none;stroke:var(--line);stroke-width:2.5;transition:stroke .25s}
+.flow .eg.on path{stroke:var(--azul);stroke-width:3}
+.flow .eg .dot{fill:var(--azul);opacity:0}
+.flow .eg.on .dot{opacity:1}
+.caption{border-top:2px solid var(--ink);padding-top:12px;margin-top:6px}
+.caption h4{font-size:19px;font-weight:760;margin-bottom:6px}
+.caption p{font-size:15.5px;line-height:1.45}
+
+/* ---------- tablas ---------- */
+table.grid{width:100%;border-collapse:collapse;font-size:16px}
+table.grid th{text-align:left;font-size:13.5px;color:var(--muted);font-weight:600;padding:0 14px 10px 0;border-bottom:2px solid var(--ink)}
+table.grid td{padding:13px 14px 13px 0;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.35}
+table.grid td:first-child{font-weight:750;white-space:nowrap}
+
+/* ---------- fases ---------- */
+.phases{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:40px;position:relative}
+.phase{padding:18px 20px 0 0}
+.phase .bk{height:120px;border-radius:3px;background:var(--line);display:flex;align-items:flex-end;padding:0 0 8px 12px;font-weight:800;font-size:20px;margin-right:8px}
+.phase.money .bk{background:var(--azul);color:var(--dark)}
+.phase h3{font-size:22px;font-weight:760;margin:18px 0 8px}
+.phase p{font-size:16px}
+.phase .gate{margin-top:16px;font-size:14px;line-height:1.4;color:var(--muted);border-top:1.5px dashed var(--block);padding-top:8px;margin-right:16px}
+
+/* ---------- gantt ---------- */
+.gantt{position:relative}
+.g-row{display:grid;grid-template-columns:200px 1fr;align-items:center;height:34px}
+.g-row .t{font-size:15px}
+.g-row .tr{position:relative;height:100%}
+.g-row .b{position:absolute;top:10px;height:14px;border-radius:7px;background:var(--line);border:1.5px solid var(--block)}
+.g-row.hi .b{background:var(--azul-t);border-color:var(--azul)}
+.g-row.ms .b{width:14px!important;height:14px;transform:rotate(45deg) translateX(-50%);border-radius:2px;background:var(--azul);border-color:var(--azul)}
+.g-row.hi .t,.g-row.ms .t{font-weight:700}
+.g-ax{display:grid;grid-template-columns:200px 1fr;font-size:12px;color:var(--muted)}
+.g-ax .tk{position:relative;height:18px}
+.g-ax .tk span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.g-ax .tk span:last-child{transform:translateX(-100%)}
+.money-box .big{font-size:52px;font-weight:850;line-height:1}
+.money-box ul{list-style:none;margin-top:18px}
+.money-box li{display:flex;justify-content:space-between;font-size:15.5px;padding:7px 0;border-bottom:1px solid var(--line)}
+
+/* ---------- datos digitales ---------- */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:22px 30px}
+.stat .v{font-size:40px;font-weight:850;line-height:1}
+.stat .d{font-size:15px;margin-top:6px;line-height:1.4;max-width:30ch}
+.stat.warn .v{color:var(--rosa)}
+ol.ch{list-style:none;counter-reset:c}
+ol.ch li{counter-increment:c;position:relative;padding:0 0 18px 46px;font-size:17px;line-height:1.4}
+ol.ch li::before{content:counter(c);position:absolute;left:0;top:-2px;width:30px;height:30px;border-radius:3px;background:var(--azul);color:var(--dark);font-weight:800;display:grid;place-items:center;font-size:15px}
+ol.ch li b{display:block;font-size:18px}
+.callout{border-left:6px solid var(--azul);padding-left:18px;font-size:19px;line-height:1.4;margin-top:6px;max-width:44ch}
+
+.princ{display:grid;grid-template-columns:repeat(2,1fr);gap:26px 46px;margin-top:4px}
+.princ h3{font-size:21px;font-weight:760;margin-bottom:6px}
+.princ p{font-size:16.5px}
+
+.path{display:flex;gap:0;margin-top:8px}
+.path div{flex:1;padding:16px 18px 16px 0;border-top:6px solid var(--line);margin-right:8px}
+.path div.now{border-color:var(--azul)}
+.path b{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.path span{font-size:17px;font-weight:700;line-height:1.3}
+.ask{margin-top:34px;font-size:30px;font-weight:800;line-height:1.15;max-width:30ch}
+
+/* ---------- celular (marco de menos de 720 px de ancho) ---------- */
+body.m #viewport{display:block}
+body.m #stage{width:100%;height:100%;transform:none;flex:none}
+body.m .slide{padding:28px 20px 96px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+body.m h1{font-size:60px}
+body.m h2{font-size:30px;margin-bottom:20px}
+body.m .lead{font-size:18px}
+body.m p{font-size:16px}
+body.m .row{flex-direction:column;gap:26px!important}
+body.m .row>*{width:auto!important;flex:none!important}
+body.m .row>svg{width:100%!important;height:auto!important}
+body.m .src{position:static;margin-top:24px}
+body.m .cover h1{margin-top:20px}
+body.m .cover .lead{font-size:20px}
+body.m .cover svg.house{position:static;width:100%;height:auto;margin-top:20px}
+body.m .cover .by{position:static;margin-top:16px}
+body.m .stages{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px}
+body.m .stage svg{height:120px}
+body.m .stage .cap{font-size:14px}
+body.m .actors{grid-template-columns:1fr;gap:22px}
+body.m .actor{padding:18px 0 0;border-left:0;border-top:2px solid var(--line)}
+body.m .actor:first-child{padding-top:0;border-top:0}
+body.m .unifier{font-size:19px;margin-top:28px}
+body.m .bar{grid-template-columns:116px 1fr 74px;gap:10px;height:40px}
+body.m .bar .lbl,body.m .bar .val{font-size:15px}
+body.m #growbars .bar{grid-template-columns:116px 1fr 56px;height:auto;padding:8px 0;row-gap:4px}
+body.m #growbars .bar .note{grid-column:1/-1}
+body.m .mock{grid-template-columns:minmax(0,1fr);gap:24px;margin-top:0}
+body.m .mock>*{min-width:0}
+body.m .phone{margin:0 auto;height:440px}
+body.m .mock>div:nth-child(2){order:-1}
+body.m .steps{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:4px}
+body.m .step{flex:0 0 150px;border-left:0;border-top:4px solid var(--line)}
+body.m .step.on{border-top-color:var(--azul)}
+body.m .step span{font-size:15px}
+body.m .flow svg{max-width:100%}
+body.m table.grid,body.m table.grid tbody,body.m table.grid tr,body.m table.grid td{display:block}
+body.m table.grid thead{display:none}
+body.m table.grid tr{padding:14px 0;border-bottom:1px solid var(--line)}
+body.m table.grid td{border:0;padding:3px 0;font-size:15px}
+body.m table.grid td:first-child{font-size:18px;margin-bottom:4px}
+body.m table.grid td:nth-child(3)::before{content:"Paga: ";color:var(--muted)}
+body.m table.grid td:nth-child(4)::before{content:"Métrica: ";color:var(--muted)}
+body.m table.grid td:nth-child(5)::before{content:"Fase: ";color:var(--muted)}
+body.m .phases{grid-template-columns:1fr;gap:26px;margin-top:10px}
+body.m .phase{padding:0}
+body.m .phase .bk{height:46px;margin:0}
+body.m .phase .gate{margin-right:0}
+body.m .g-row,body.m .g-ax{grid-template-columns:128px 1fr}
+body.m .g-row .t{font-size:13px;line-height:1.2}
+body.m .money-box .big{font-size:40px}
+body.m .stats{gap:18px 16px}
+body.m .stat .v{font-size:30px}
+body.m .stat .d{font-size:14px}
+body.m .princ{grid-template-columns:1fr;gap:20px}
+body.m .path{flex-direction:column}
+body.m .path div{margin:0;padding:12px 0}
+body.m .ask{font-size:24px;margin-top:20px}
+body.m #nav{left:16px;right:16px;bottom:0;height:64px;padding-bottom:16px;background:var(--wall);gap:10px}
+body.m #wall{gap:3px;height:16px}
+body.m #wall button span{display:none}
+body.m #count{min-width:38px}
+
+/* ---------- pestañas entre páginas ---------- */
+#tabs{position:absolute;top:20px;right:64px;display:flex;gap:24px;z-index:5}
+#tabs a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:650;padding:4px 0;border-bottom:2px solid transparent}
+#tabs a:hover{color:var(--ink)}
+#tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--azul)}
+#tabs a:focus-visible{outline:3px solid var(--rosa);outline-offset:3px}
+body.m #tabs{position:absolute;top:0;left:0;right:0;padding:14px 20px 10px;background:var(--wall);gap:20px}
+body.m .slide{padding-top:58px}
+
+/* ---------- modelo de negocio ---------- */
+.cover svg.coverflow{position:absolute;right:56px;top:70px;width:600px;height:580px}
+blockquote.law{font-size:22px;line-height:1.5;border-left:6px solid var(--ink);padding-left:22px;max-width:40ch}
+h3.sub{font-size:20px;font-weight:760;margin-bottom:10px}
+ul.dash{list-style:none}
+ul.dash li{position:relative;padding:0 0 10px 22px;font-size:17px;line-height:1.4}
+ul.dash li::before{content:"";position:absolute;left:0;top:11px;width:12px;height:3px;background:var(--rosa)}
+ul.check{list-style:none}
+ul.check li{position:relative;padding:0 0 12px 32px;font-size:16.5px;line-height:1.4}
+ul.check li::before{content:"";position:absolute;left:0;top:3px;width:16px;height:16px;border:2px solid var(--ink);border-radius:3px}
+ul.money{list-style:none}
+ul.money li{display:flex;justify-content:space-between;gap:16px;font-size:16px;padding:8px 0;border-bottom:1px solid var(--line)}
+ul.money li span:last-child{font-weight:750;white-space:nowrap}
+.money-box li span:last-child{white-space:nowrap;font-weight:700}
+
+.ladder{display:flex;flex-direction:column;margin-top:4px}
+.rung{display:grid;grid-template-columns:118px 1fr 290px;gap:28px;align-items:center;padding:15px 0;border-bottom:1px solid var(--line)}
+.rung:first-child{border-top:2px solid var(--ink)}
+.lvl{display:flex;gap:4px;height:22px}
+.lvl i{flex:1;background:var(--line);border-radius:2px}
+.lvl i.f{background:var(--rosa)}
+.rt b{display:block;font-size:18.5px;font-weight:760;margin-bottom:3px}
+.rt span{font-size:15.5px;line-height:1.4;color:var(--muted)}
+.rc{font-size:16px;font-weight:650;line-height:1.35}
+
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:46px;margin-top:6px}
+.three h3{font-size:21px;font-weight:760;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid var(--ink)}
+ol.mini-steps{list-style:none;counter-reset:ms}
+ol.mini-steps li{counter-increment:ms;position:relative;padding:0 0 12px 34px;font-size:17px;line-height:1.4}
+ol.mini-steps li::before{content:counter(ms);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:2px;background:var(--line);font-size:13px;font-weight:800;display:grid;place-items:center}
+
+.path.six div span{font-size:15.5px}
+.loopnote{margin-top:22px;font-size:18px;font-weight:650;padding-left:18px;border-left:6px solid var(--rosa);max-width:70ch}
+.stats.three-s{grid-template-columns:repeat(3,1fr);margin-top:28px}
+
+.wide{overflow:visible}
+.bigflow{width:100%;height:auto;display:block;margin-top:-8px}
+.legend{display:flex;gap:26px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:30px;height:0;vertical-align:middle;margin-right:8px}
+.legend i.lr{border-top:3px solid var(--rosa)}
+.legend i.lw{border-top:2px dashed var(--ink)}
+.legend i.lg{border-top:3px solid var(--block)}
+
+.stackwrap{display:flex;flex-direction:column;gap:20px;margin-top:6px}
+.stk .h{display:flex;justify-content:space-between;font-size:17px;margin-bottom:8px}
+.stk .h b{font-weight:760}
+.stk .bar2{display:flex;height:46px;gap:3px}
+.stk .seg{display:flex;align-items:center;padding:0 12px;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;border-radius:2px;color:var(--dark)}
+.stk .seg.sub{background:var(--ink)}
+.stk .seg.own{background:var(--block)}
+.stk .seg.cr{background:var(--rosa)}
+.stk .seg.ap{background:var(--muted)}
+.stk .keys{display:flex;gap:20px;margin-top:8px;font-size:14px;color:var(--muted);flex-wrap:wrap}
+.stk .keys span{white-space:nowrap}
+
+table.grid.risks td:first-child{white-space:normal;width:34%}
+table.grid.t2 td:first-child{white-space:normal}
+
+/* celular */
+.only-m{display:none}
+body.m .only-m{display:block;margin-top:6px}
+body.m .cover svg.coverflow{position:static;width:100%;height:auto;margin-top:20px}
+body.m blockquote.law{font-size:17px}
+body.m .rung{grid-template-columns:1fr;gap:8px}
+body.m .lvl{width:110px;height:16px}
+body.m .three{grid-template-columns:1fr;gap:26px}
+body.m .wide{overflow-x:auto;margin:0 -20px;padding:0 20px}
+body.m .bigflow{width:820px;max-width:none}
+body.m .stats.three-s{grid-template-columns:1fr 1fr}
+body.m .stk .seg{font-size:11px;padding:0 6px}
+body.m table.grid.t2 td::before{content:none}
+body.m table.grid.t2 td[data-l]::before{content:attr(data-l) ": ";color:var(--muted)}
+body.m ul.money li{flex-direction:column;gap:2px}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage" role="region" aria-roledescription="presentación" aria-label="MIHAUS, modelo de negocio">
+<nav id="tabs" aria-label="Secciones"><a href="index.html">Presentación</a><a href="modelo.html" aria-current="page">Modelo de negocio</a></nav>
+<!-- 1 PORTADA -->
+<section class="slide cover" data-title="Portada">
+  <h1 style="font-size:84px">Modelo de<br>negocio</h1>
+  <div class="tag">MIHAUS · nombre provisional</div>
+  <p class="lead">Cobrar a quienes ganan con la plataforma, sin que el dinero de las familias pase nunca por MIHAUS.</p>
+  <div class="by"><b>TORUS.</b><br>Guatemala, diciembre de 2026</div>
+  <svg class="coverflow" viewBox="0 0 600 580" aria-label="El dinero va de la familia a cada proveedor; MIHAUS solo recibe comisiones facturadas a empresas">
+    <defs>
+      <marker id="cr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10z" fill="var(--rosa)"/></marker>
+      <marker id="cw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10z" fill="var(--ink)"/></marker>
+    </defs>
+    <g fill="none" stroke-width="3">
+      <path d="M170 248H280V95H392" stroke="var(--rosa)" marker-end="url(#cr)"/>
+      <path d="M170 265H392" stroke="var(--rosa)" marker-end="url(#cr)"/>
+      <path d="M170 282H280V435H392" stroke="var(--rosa)" marker-end="url(#cr)"/>
+    </g>
+    <g fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="7 6">
+      <path d="M576 95H592"/><path d="M576 265H592"/><path d="M576 435H592"/>
+      <path d="M592 95V528H404" marker-end="url(#cw)"/>
+    </g>
+    <g font-size="15" fill="var(--ink)">
+      <rect x="20" y="230" width="150" height="70" rx="4" fill="var(--wall)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="95" y="270" text-anchor="middle" font-weight="750">Familia</text>
+      <rect x="396" y="60" width="180" height="70" rx="4" fill="var(--wall)" stroke="var(--line)" stroke-width="2"/>
+      <text x="410" y="91" font-weight="750">Ferretería</text><text x="410" y="112" font-size="12.5" fill="var(--muted)">materiales</text>
+      <rect x="396" y="230" width="180" height="70" rx="4" fill="var(--wall)" stroke="var(--line)" stroke-width="2"/>
+      <text x="410" y="261" font-weight="750">Profesional</text><text x="410" y="282" font-size="12.5" fill="var(--muted)">honorarios</text>
+      <rect x="396" y="400" width="180" height="70" rx="4" fill="var(--wall)" stroke="var(--line)" stroke-width="2"/>
+      <text x="410" y="431" font-weight="750">Cooperativa</text><text x="410" y="452" font-size="12.5" fill="var(--muted)">cuotas del crédito</text>
+      <rect x="180" y="498" width="220" height="62" rx="4" fill="var(--ink)"/>
+      <text x="290" y="525" text-anchor="middle" font-weight="800" fill="var(--dark)">MIHAUS</text>
+      <text x="290" y="545" text-anchor="middle" font-size="12.5" fill="var(--dark)">solo factura comisiones</text>
+    </g>
+    <g font-size="12.5" fill="var(--muted)">
+      <line x1="20" y1="30" x2="52" y2="30" stroke="var(--rosa)" stroke-width="3"/><text x="62" y="34">Dinero de la familia o del crédito</text>
+      <line x1="20" y1="58" x2="52" y2="58" stroke="var(--ink)" stroke-width="2" stroke-dasharray="7 6"/><text x="62" y="62">Comisión que paga la empresa</text>
+    </g>
+  </svg>
+</section>
+
+<!-- 2 LA REGLA -->
+<section class="slide" data-title="La regla">
+  <h2>La regla que ordena todo el modelo</h2>
+  <div class="row" style="gap:64px">
+    <div class="col">
+      <blockquote class="law">“…la captación de dinero, o cualquier instrumento representativo del mismo, del público, tales como la recepción de depósitos, colocación de bonos, títulos u otras obligaciones, destinándolo al financiamiento de cualquier naturaleza…”</blockquote>
+      <p class="small" style="margin-top:14px">Ley de Bancos y Grupos Financieros, artículo 3. Esa actividad, la intermediación financiera, solo la pueden realizar entidades autorizadas.</p>
+    </div>
+    <div class="col">
+      <ol class="ch">
+        <li><b>MIHAUS no recibe ni retiene dinero de las familias</b>La familia le paga directo a la ferretería, al profesional o a la cooperativa.</li>
+        <li><b>MIHAUS no presta ni fija tasas</b>El crédito, el riesgo y la tasa son de la entidad que presta.</li>
+        <li><b>MIHAUS cobra comisiones a empresas</b>Factura servicios prestados: originar una solicitud, referir un cliente, verificar un avance.</li>
+      </ol>
+      <p class="callout">Si un pago debe retenerse hasta la entrega, lo retiene un banco o un fideicomiso, nunca MIHAUS.</p>
+    </div>
+  </div>
+  <div class="src">Fuente: Ley de Bancos y Grupos Financieros, Decreto 19-2002, artículo 3 (texto publicado por el Banco de Guatemala). Interpretación a validar con un abogado.</div>
+</section>
+
+<!-- 3 QUIÉN PAGA -->
+<section class="slide" data-title="Quién paga">
+  <h2>Quién paga, qué paga y cuándo</h2>
+  <table class="grid t2">
+    <thead><tr><th>Quién</th><th>Qué paga</th><th>Cuándo se cobra</th><th>Cómo se factura</th></tr></thead>
+    <tbody>
+      <tr><td>Familia</td><td data-l="Paga">Nada</td><td data-l="Cuándo">Nunca</td><td data-l="Factura">—</td></tr>
+      <tr><td>Ferretería</td><td data-l="Paga">Comisión sobre cada venta trazada: 2–3%*</td><td data-l="Cuándo">A mes vencido, sobre ventas conciliadas</td><td data-l="Factura">MIHAUS factura a la ferretería</td></tr>
+      <tr><td>Profesional</td><td data-l="Paga">Fee por referencia: 10% de sus honorarios*</td><td data-l="Cuándo">Cuando la familia confirma la entrega</td><td data-l="Factura">MIHAUS factura al profesional</td></tr>
+      <tr><td>Cooperativa o microfinanciera</td><td data-l="Paga">Fee por originación: 1.5–3% del desembolso*, más verificación de avance</td><td data-l="Cuándo">Al desembolsar cada etapa</td><td data-l="Factura">Según contrato marco con la entidad</td></tr>
+    </tbody>
+  </table>
+  <p class="small" style="margin-top:18px">* Hipótesis a validar con los aliados del piloto. La comisión siempre se declara a la familia.</p>
+</section>
+
+<!-- 4 FERRETERÍAS: ESCALERA -->
+<section class="slide" data-title="Ferreterías">
+  <h2>Ferreterías: cobrar solo lo que se puede comprobar</h2>
+  <div class="ladder">
+    <div class="rung"><div class="lvl" data-n="4"></div><div class="rt"><b>Desembolso del crédito directo a la ferretería</b><span>La cooperativa paga la orden de compra que genera MIHAUS. La venta queda registrada por definición.</span></div><div class="rc">Comisión sobre la orden pagada</div></div>
+    <div class="rung"><div class="lvl" data-n="3"></div><div class="rt"><b>Factura electrónica con el NIT o CUI de la familia</b><span>La familia envía su factura por WhatsApp para registrar el gasto de su obra. Cada factura tiene un número de autorización que se verifica con la SAT.</span></div><div class="rc">Comisión sobre facturas registradas</div></div>
+    <div class="rung"><div class="lvl" data-n="2"></div><div class="rt"><b>Código de cotización</b><span>La ferretería respeta el precio cotizado solo con el código, y lo marca como usado en su panel.</span></div><div class="rc">Comisión sobre códigos canjeados</div></div>
+    <div class="rung"><div class="lvl" data-n="1"></div><div class="rt"><b>Sin trazabilidad</b><span>La venta pudo ocurrir fuera del registro.</span></div><div class="rc">Cuota fija por cotización aceptada o suscripción por zona</div></div>
+  </div>
+  <div class="src">Los bloques indican qué tan comprobable es la venta. Fuente sobre la factura electrónica (FEL): SAT, régimen de Factura Electrónica en Línea.</div>
+</section>
+
+<!-- 5 FERRETERÍAS: INCENTIVOS -->
+<section class="slide" data-title="Incentivos">
+  <h2>Por qué la familia pide el código y la factura</h2>
+  <div class="three">
+    <div>
+      <h3>La familia gana</h3>
+      <ul class="dash">
+        <li>Precio congelado por 15 días*</li>
+        <li>Cada compra aparece en el avance que ve su familiar en Estados Unidos</li>
+        <li>Su historial de compras cuenta a favor de su próximo crédito</li>
+      </ul>
+    </div>
+    <div>
+      <h3>La ferretería gana</h3>
+      <ul class="dash">
+        <li>Listas completas de obra, no pedidos sueltos</li>
+        <li>Pago directo de los créditos de vivienda</li>
+        <li>Datos de qué se va a construir en su zona</li>
+      </ul>
+    </div>
+    <div>
+      <h3>El cierre de cada mes</h3>
+      <ol class="mini-steps">
+        <li>MIHAUS envía el listado de códigos y facturas</li>
+        <li>La ferretería confirma o disputa en cinco días</li>
+        <li>Si hay diferencias, la factura FEL decide</li>
+        <li>MIHAUS emite su factura por la comisión</li>
+      </ol>
+    </div>
+  </div>
+  <p class="callout" style="margin-top:34px;max-width:70ch">La comisión nunca se descuenta del pago de la familia: la paga la ferretería, sobre ventas que ya cobró.</p>
+</section>
+
+<!-- 6 PROFESIONALES -->
+<section class="slide" data-title="Profesionales">
+  <h2>Profesionales: se cobra cuando se entrega</h2>
+  <div class="path six">
+    <div><b>Paso 1</b><span>MIHAUS hace el match con un profesional verificado</span></div>
+    <div><b>Paso 2</b><span>El profesional propone alcance y honorarios en la plataforma</span></div>
+    <div><b>Paso 3</b><span>La familia le paga directo al profesional</span></div>
+    <div><b>Paso 4</b><span>El profesional sube su entrega: plano, cuantificación o informe</span></div>
+    <div><b>Paso 5</b><span>La familia confirma que recibió</span></div>
+    <div class="now"><b>Paso 6</b><span>MIHAUS factura el 10% al profesional*</span></div>
+  </div>
+  <div class="row" style="gap:56px;margin-top:30px">
+    <div class="col">
+      <h3 class="sub">Por qué el profesional paga</h3>
+      <ul class="dash">
+        <li>El ranking solo cuenta entregas confirmadas</li>
+        <li>Con un fee pendiente, su perfil deja de recibir encargos</li>
+        <li>Paga sobre trabajo cobrado, no por adelantado</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3 class="sub">Ejemplos de fee*</h3>
+      <ul class="money num">
+        <li><span>Plano de un cuarto, honorarios Q 1,500</span><span>Q 150</span></li>
+        <li><span>Cuantificación de vivienda, Q 2,500</span><span>Q 250</span></li>
+        <li><span>Mínimo por encargo</span><span>Q 100</span></li>
+      </ul>
+    </div>
+  </div>
+  <p class="small" style="margin-top:20px">* Hipótesis. Validar con el código de ética de cada colegio profesional que el fee por referencia esté permitido, y declararlo siempre a la familia.</p>
+</section>
+
+<!-- 7 MICROCRÉDITO: ACTORES -->
+<section class="slide" data-title="Microcrédito">
+  <h2 style="max-width:none">Microcrédito: la casa por etapas, pagada con la remesa</h2>
+  <div class="wide">
+  <svg viewBox="0 0 1150 450" class="bigflow" aria-label="Flujo del microcrédito por etapas">
+    <defs>
+      <marker id="mr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10z" fill="var(--rosa)"/></marker>
+      <marker id="mw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10z" fill="var(--ink)"/></marker>
+      <marker id="mg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 10 5 0 10z" fill="var(--block)"/></marker>
+    </defs>
+    <g fill="none" stroke-width="3">
+      <path d="M250 63H350V205H454" stroke="var(--rosa)" marker-end="url(#mr)"/>
+      <path d="M250 352H350V236H454" stroke="var(--rosa)" marker-end="url(#mr)"/>
+      <path d="M690 220H790V355H894" stroke="var(--rosa)" marker-end="url(#mr)"/>
+      <path d="M456 383H256" stroke="var(--rosa)" marker-end="url(#mr)"/>
+      <path d="M1015 396V438H135V402" stroke="var(--block)" marker-end="url(#mg)"/>
+    </g>
+    <g fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="7 6">
+      <path d="M575 96V176" marker-end="url(#mw)"/>
+      <path d="M1015 96V140H650V176" marker-end="url(#mw)"/>
+    </g>
+    <g font-size="16" fill="var(--ink)">
+      <g><rect x="20" y="30" width="230" height="66" rx="4" fill="var(--wall)" stroke="var(--line)" stroke-width="2"/><text x="36" y="58" font-weight="750">Familiar en EE. UU.</text><text x="36" y="80" font-size="13" fill="var(--muted)">codeudor y fuente de pago</text></g>
+      <g><rect x="20" y="330" width="230" height="66" rx="4" fill="var(--wall)" stroke="var(--line)" stroke-width="2"/><text x="36" y="358" font-weight="750">Familia y obra</text><text x="36" y="380" font-size="13" fill="var(--muted)">deudora, construye por etapas</text></g>
+      <g><rect x="460" y="180" width="230" height="76" rx="4" fill="var(--azul-t)" stroke="var(--rosa)" stroke-width="2.5"/><text x="476" y="210" font-weight="800">Cooperativa</text><text x="476" y="232" font-size="13" fill="var(--muted)">presta, fija la tasa y</text><text x="476" y="248" font-size="13" fill="var(--muted)">asume el riesgo</text></g>
+      <g><rect x="900" y="330" width="230" height="66" rx="4" fill="var(--wall)" stroke="var(--line)" stroke-width="2"/><text x="916" y="358" font-weight="750">Ferretería</text><text x="916" y="380" font-size="13" fill="var(--muted)">recibe el desembolso</text></g>
+      <g><rect x="900" y="30" width="230" height="66" rx="4" fill="var(--wall)" stroke="var(--line)" stroke-width="2"/><text x="916" y="58" font-weight="750">Profesional verificador</text><text x="916" y="80" font-size="13" fill="var(--muted)">confirma el avance</text></g>
+      <g><rect x="460" y="30" width="230" height="66" rx="4" fill="var(--ink)"/><text x="476" y="58" font-weight="800" fill="var(--dark)">MIHAUS</text><text x="476" y="80" font-size="13" fill="var(--dark)">presupuesto y solicitud</text></g>
+      <g><rect x="460" y="350" width="230" height="66" rx="4" fill="var(--wall)" stroke="var(--line)" stroke-width="2" stroke-dasharray="5 4"/><text x="476" y="378" font-weight="750">FOPAVI</text><text x="476" y="400" font-size="13" fill="var(--muted)">subsidio, si la familia califica</text></g>
+    </g>
+    <g font-size="13" fill="var(--ink)">
+      <text x="262" y="53">cuota vía remesa</text>
+      <text x="262" y="344">ahorro previo</text>
+      <text x="700" y="210">desembolso por etapa</text>
+      <text x="565" y="142" text-anchor="end">solicitud precalificada</text>
+      <text x="1005" y="130" text-anchor="end">avance verificado</text>
+      <text x="575" y="432" text-anchor="middle" fill="var(--block)">materiales a la obra</text>
+    </g>
+  </svg>
+  </div>
+  <p class="small only-m">Desliza el diagrama hacia los lados.</p>
+  <div class="legend small"><span><i class="lr"></i>Dinero</span><span><i class="lw"></i>Información</span><span><i class="lg"></i>Materiales</span><span>MIHAUS no tiene ninguna línea de dinero.</span></div>
+</section>
+
+<!-- 8 CICLO DE UNA ETAPA -->
+<section class="slide" data-title="Ciclo">
+  <h2>El ciclo de una etapa</h2>
+  <div class="path six">
+    <div><b>1. Presupuesto</b><span>MIHAUS divide la vivienda en etapas con costo cada una</span></div>
+    <div><b>2. Ahorro previo</b><span>La familia ahorra el 10% de la etapa en la cooperativa*</span></div>
+    <div><b>3. Aprobación</b><span>La cooperativa evalúa ingreso, ahorro e historial de remesas</span></div>
+    <div class="now"><b>4. Desembolso</b><span>Se paga a la ferretería contra la orden de compra, no en efectivo</span></div>
+    <div><b>5. Verificación</b><span>Fotos por WhatsApp y una visita del profesional confirman el avance</span></div>
+    <div><b>6. Siguiente etapa</b><span>Con pagos al día y avance verificado, se aprueba la próxima etapa</span></div>
+  </div>
+  <div class="loopnote">El crédito crece con el historial de la familia: etapas cortas, montos pequeños, riesgo bajo.</div>
+  <div class="stats three-s">
+    <div class="stat"><div class="v num">≤ 30%</div><div class="d">cuota máxima sobre el ingreso familiar más la remesa*</div></div>
+    <div class="stat"><div class="v num">Q10–35k</div><div class="d">monto por etapa*</div></div>
+    <div class="stat"><div class="v num">12–36</div><div class="d">meses de plazo por etapa*</div></div>
+  </div>
+  <p class="small" style="margin-top:16px">* Parámetros de referencia para diseñar el producto con la cooperativa. La tasa la define la entidad que presta.</p>
+</section>
+
+<!-- 9 CAPAS DE FINANCIAMIENTO -->
+<section class="slide" data-title="Financiamiento">
+  <h2>Cómo se arma el dinero de una obra</h2>
+  <div class="stackwrap" id="stacks"></div>
+  <div class="row" style="gap:56px;margin-top:26px">
+    <div class="col">
+      <h3 class="sub">Cuando aplica el subsidio de FOPAVI</h3>
+      <ul class="dash">
+        <li>Construcción en lote propio: Q 59,000 por familia</li>
+        <li>Aporte de la familia: Q 1,000</li>
+        <li>Ingresos de hasta cuatro salarios mínimos y propiedad o posesión legal del lote</li>
+      </ul>
+    </div>
+    <div class="col">
+      <p class="callout" style="max-width:none">El trámite de FOPAVI es gratuito y sin intermediarios. MIHAUS orienta a la familia y arma el presupuesto, pero nunca le cobra por el subsidio.</p>
+    </div>
+  </div>
+  <div class="src">Montos de las barras: ilustrativos. Subsidio: AGN, 22 de octubre de 2026. Aporte y requisitos: La Hora, diciembre de 2025, y FOPAVI.</div>
+</section>
+
+<!-- 10 ECONOMÍA POR ETAPA -->
+<section class="slide" data-title="Ingreso por etapa">
+  <h2>Cuánto gana MIHAUS por etapa</h2>
+  <div class="row" style="gap:64px">
+    <div style="flex:1.2" class="money-box">
+      <div class="small">Ejemplo: el cuarto de 3 × 4 m del mockup, Q 31,400</div>
+      <div class="big num">≈ Q 1,270</div>
+      <div class="small" style="margin-top:6px">por etapa, unos 4% del valor de la obra. La familia paga Q 0.</div>
+      <ul class="num">
+        <li><span>Originación: 2% de un crédito de Q 25,000</span><span>Q 500 · cooperativa</span></li>
+        <li><span>Materiales: 2.5% de Q 22,400 en compras</span><span>Q 560 · ferretería</span></li>
+        <li><span>Verificación de avance: 2 × Q 75</span><span>Q 150 · cooperativa</span></li>
+        <li><span>Referencia de supervisión: 10% de Q 600</span><span>Q 60 · profesional</span></li>
+      </ul>
+      <p class="small" style="margin-top:12px">Con 100 etapas al mes: unos Q 127,000 de ingreso mensual. Cifras ilustrativas.</p>
+    </div>
+    <div class="col">
+      <h3 class="sub">Por qué la cooperativa paga por esto</h3>
+      <ol class="ch">
+        <li><b>Le cuesta menos conseguir clientes</b>Recibe solicitudes con presupuesto, alcance y perfil listos.</li>
+        <li><b>Presta con menos riesgo</b>Desembolsa en materiales, por etapas, con avance verificado y ahorro previo.</li>
+        <li><b>Usa la remesa como fuente de pago</b>La cuota llega desde Estados Unidos a su propia ventanilla.</li>
+        <li><b>Crece su cartera de vivienda</b>Con impacto medible, que atrae fondeo de desarrollo.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 11 RIESGOS -->
+<section class="slide" data-title="Riesgos">
+  <h2>Riesgos y cómo se manejan</h2>
+  <table class="grid t2 risks">
+    <thead><tr><th>Riesgo</th><th>Cómo se maneja</th></tr></thead>
+    <tbody>
+      <tr><td>La venta de materiales se hace fuera</td><td data-l="Respuesta">Escalera de trazabilidad; donde no hay registro, cuota fija</td></tr>
+      <tr><td>El profesional cobra por fuera</td><td data-l="Respuesta">El ranking y los nuevos encargos dependen de entregas confirmadas</td></tr>
+      <tr><td>Caer en intermediación financiera</td><td data-l="Respuesta">No captar, no retener, no prestar; pagos retenidos solo con un tercero regulado</td></tr>
+      <tr><td>Sobreendeudar a la familia</td><td data-l="Respuesta">Cuota máxima sobre ingreso y remesa; montos pequeños por etapa</td></tr>
+      <tr><td>La remesa se interrumpe</td><td data-l="Respuesta">Codeudor local, seguro de deuda y etapas cortas que no dejan obra a medias</td></tr>
+      <tr><td>Conflicto de interés</td><td data-l="Respuesta">Comisiones declaradas; la familia elige ferretería y profesional</td></tr>
+      <tr><td>Datos personales</td><td data-l="Respuesta">Consentimiento explícito antes de compartir el perfil con la cooperativa</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 12 VALIDAR -->
+<section class="slide" data-title="A validar">
+  <h2>Antes de cobrar el primer quetzal</h2>
+  <div class="row" style="gap:64px">
+    <div class="col">
+      <h3 class="sub">Con un abogado</h3>
+      <ul class="check">
+        <li>Que las comisiones de originación y referencia no se consideren intermediación financiera; si hay duda, consulta a la Superintendencia de Bancos</li>
+        <li>Obligaciones de prevención de lavado de dinero aplicables a MIHAUS</li>
+        <li>Contrato marco con cooperativas: fee, datos y responsabilidades</li>
+        <li>Política de datos personales y consentimiento</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3 class="sub">Con los aliados del piloto</h3>
+      <ul class="check">
+        <li>Porcentaje de comisión que una ferretería acepta pagar</li>
+        <li>Fee de originación y de verificación con una cooperativa</li>
+        <li>Código de ética del colegio profesional sobre fees por referencia</li>
+        <li>Producto de crédito por etapas con cuota pagada vía remesa</li>
+      </ul>
+    </div>
+  </div>
+  <p class="ask">El piloto en Huehuetenango prueba los tres cobros con una cooperativa, tres ferreterías y cinco profesionales.</p>
+</section>
+
+<nav id="nav" aria-label="Navegación de láminas">
+  <button class="arrow" id="prev" aria-label="Lámina anterior"><svg viewBox="0 0 14 14"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  <div id="wall"></div>
+  <button class="arrow" id="next" aria-label="Lámina siguiente"><svg viewBox="0 0 14 14"><path d="m5 2 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  <div id="count" class="num"></div>
+</nav>
+</div></div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+
+/* ---- escalado al contenedor (iframe de Wix o ventana) ---- */
+const stage=$('#stage');
+/* Llena el ancho del marco: la lámina se estira entre 16:9 y 16:12 sin deformarse.
+   Por debajo de 720 px de ancho (celular) cambia a un modo con scroll vertical. */
+function fit(){
+  const W=innerWidth,H=innerHeight;
+  if(W<720){document.body.classList.add('m');stage.style.width='';stage.style.height='';stage.style.transform='';return;}
+  document.body.classList.remove('m');
+  let s,sw=1280,sh=720;
+  if(W/H>=16/9){s=H/720;sw=Math.min(W/s,1600);}
+  else{s=W/1280;sh=Math.min(H/s,960);}
+  stage.style.width=sw+'px';stage.style.height=sh+'px';stage.style.transform='scale('+s+')';
+}
+addEventListener('resize',fit);fit();
+
+
+/* ---- escalera de trazabilidad: 4 bloques, llenos según el nivel ---- */
+$$('.lvl').forEach(l=>{const n=+l.dataset.n;for(let i=0;i<4;i++){const b=document.createElement('i');if(i<n)b.className='f';l.appendChild(b);}});
+
+/* ---- barras apiladas de financiamiento (misma escala) ---- */
+const S=[
+ {t:'Un cuarto de 3 × 4 m, sin subsidio',tot:31400,segs:[['own',6400,'Ahorro y recursos propios'],['cr',25000,'Crédito, etapa 1']]},
+ {t:'Vivienda básica en lote propio, con subsidio',tot:95000,segs:[['sub',59000,'Subsidio FOPAVI'],['ap',1000,'Aporte'],['cr',35000,'Crédito por etapas']]}
+];
+const q=v=>'Q '+v.toLocaleString('es-GT');
+const st=$('#stacks'),MAX=95000;
+S.forEach(s=>{
+  let h='<div class="stk"><div class="h"><b>'+s.t+'</b><span class="num">'+q(s.tot)+'</span></div><div class="bar2" style="width:'+(s.tot/MAX*100)+'%">';
+  s.segs.forEach(([c,v,n])=>{h+='<div class="seg '+c+' num" style="flex:'+v+' 1 0" title="'+n+': '+q(v)+'">'+(v/s.tot>0.12?q(v):'')+'</div>';});
+  h+='</div><div class="keys">';
+  s.segs.forEach(([c,v,n])=>{h+='<span><i style="display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px" class="seg '+c+'"></i>'+n+': '+q(v)+'</span>';});
+  st.insertAdjacentHTML('beforeend',h+'</div></div>');
+});
+
+/* ---- navegación ---- */
+const slides=$$('.slide'),wall=$('#wall');let idx=0;
+slides.forEach((s,i)=>{const b=document.createElement('button');b.setAttribute('aria-label',(i+1)+'. '+s.dataset.title);b.innerHTML='<span>'+s.dataset.title+'</span>';b.onclick=()=>go(i);wall.appendChild(b);});
+function go(i){idx=Math.max(0,Math.min(slides.length-1,i));slides[idx].scrollTop=0;
+  slides.forEach((s,j)=>s.classList.toggle('on',j===idx));
+  [...wall.children].forEach((b,j)=>{b.classList.toggle('cur',j===idx);b.classList.toggle('done',j<idx);b.setAttribute('aria-current',j===idx?'step':'false');});
+  $('#count').textContent=(idx+1)+' / '+slides.length;
+  try{history.replaceState(null,'','#'+(idx+1));}catch(e){}
+}
+$('#prev').onclick=()=>go(idx-1);$('#next').onclick=()=>go(idx+1);
+addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='PageDown')go(idx+1);if(e.key==='ArrowLeft'||e.key==='PageUp')go(idx-1);});
+let tx=null,ty=null;addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+addEventListener('touchend',e=>{if(tx==null)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)go(idx+(dx<0?1:-1));tx=null;});
+const h=parseInt((location.hash||'').slice(1),10);go(isNaN(h)?0:h-1);
+})();
+</script>
+</body>
+</html>
